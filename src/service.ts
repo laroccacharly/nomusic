@@ -16,7 +16,7 @@ const probe = (backends: Backends["Service"]) =>
   Effect.forEach(
     backends,
     ({ id, label, description, probe }) => probe.pipe(Effect.map((reason) => ({ id, label, description, reason }))),
-    { concurrency: "unbounded" }
+    { concurrency: "unbounded" },
   )
 
 const failureMessage = (exit: Exit.Exit<never, NomusicError | RecordingActiveError>) => {
@@ -29,7 +29,7 @@ const failureMessage = (exit: Exit.Exit<never, NomusicError | RecordingActiveErr
         return error.message
       },
       onNone: () => Cause.pretty(exit.cause),
-    })
+    }),
   )
 }
 
@@ -57,15 +57,23 @@ export class Nomusic extends Context.Service<
       const withFs = Effect.provideService(FileSystem.FileSystem, fs)
       const previous = yield* store.load.pipe(
         withFs,
-        Effect.orElseSucceed(() => Option.none<NomusicState>())
+        Effect.orElseSucceed(() => Option.none<NomusicState>()),
       )
       const saved = Option.getOrUndefined(previous)
       if (saved?.on === true && saved.targetSink !== "" && saved.targetSink !== VIRTUAL_SINK) {
         const current = yield* audio.current.pipe(Effect.orElseSucceed(() => ""))
         if (current === VIRTUAL_SINK) yield* restore(audio, saved.targetSink)
       }
-      const selected = Array.findFirst(backends, (item) => item.id === saved?.backend).pipe(Option.getOrElse(() => backends[0]))
-      let current: NomusicState = { on: false, backend: selected.id, backends: yield* probe(backends), targetSink: "", error: "" }
+      const selected = Array.findFirst(backends, (item) => item.id === saved?.backend).pipe(
+        Option.getOrElse(() => backends[0]),
+      )
+      let current: NomusicState = {
+        on: false,
+        backend: selected.id,
+        backends: yield* probe(backends),
+        targetSink: "",
+        error: "",
+      }
       const publish = Effect.fn("Nomusic.publish")(function* (next: NomusicState) {
         current = next
         yield* store.save(next).pipe(withFs, Effect.catch(Effect.logError))
@@ -91,9 +99,9 @@ export class Nomusic extends Context.Service<
               yield* publish({ ...off, error })
               if (Exit.isFailure(exit)) yield* Deferred.failCause(ready, exit.cause)
               if (error !== "") yield* Effect.logError(error)
-            })
+            }),
           ),
-          Effect.ignore
+          Effect.ignore,
         )
         const child = yield* Effect.forkIn(run, scope, { uninterruptible: false })
         stopChild = Fiber.interrupt(child)
@@ -124,6 +132,6 @@ export class Nomusic extends Context.Service<
         state: exclusive(Effect.sync(() => current)),
         set: (change) => apply(change).pipe(Effect.uninterruptible, exclusive),
       })
-    })
+    }),
   )
 }

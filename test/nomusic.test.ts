@@ -34,16 +34,16 @@ const makeFakeServer = Effect.fn("test.makeFakeServer")(function* (options?: {
 
   const pathsLayer = Layer.fresh(Paths.layer).pipe(
     Layer.provide(BunServices.layer),
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: { NOMUSIC_HOME: nomusicHome } })))
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: { NOMUSIC_HOME: nomusicHome } }))),
   )
   const serviceLayer = Layer.fresh(Nomusic.layer).pipe(
     Layer.provide(playback.layer),
     Layer.provide(pathsLayer),
-    Layer.provide(BunServices.layer)
+    Layer.provide(BunServices.layer),
   )
   const { layer: registry } = testRegistry(portlessDir)
   const server = yield* Layer.build(
-    serverLayer.pipe(Layer.provide(Layer.mergeAll(serviceLayer, registry)), Layer.provide(BunServices.layer))
+    serverLayer.pipe(Layer.provide(Layer.mergeAll(serviceLayer, registry)), Layer.provide(BunServices.layer)),
   )
   const { url } = yield* Portless.LocalServer.use(Effect.succeed).pipe(Effect.provide(server))
   const client = yield* NomusicClient.make(url).pipe(Effect.provide(FetchHttpClient.layer))
@@ -64,7 +64,7 @@ describe("nomusic", () => {
           expect(backend.label.length).toBeGreaterThan(0)
           expect(backend.description.length).toBeGreaterThan(0)
         }
-      }).pipe(Effect.provide(Backends.layer))
+      }).pipe(Effect.provide(Backends.layer)),
     ))
 
   test("DeepFilterNet3 exposes filter.target-sink on capture.props and pins playback.props", () =>
@@ -94,7 +94,7 @@ describe("nomusic", () => {
         expect(playback).toContain("node.dont-fallback = true")
         expect(playback).toContain("node.dont-reconnect = true")
         expect(playback).toContain("node.dont-move = true")
-      })
+      }),
     ))
 
   test("routing skips pinned streams and detects production monitor captures cleanly", () => {
@@ -121,39 +121,49 @@ describe("nomusic", () => {
     const sources = [
       { index: 10, name: "speakers.monitor", properties: { "node.name": "speakers", "device.class": "monitor" } },
       { index: 20, name: "hdmi.monitor", properties: { "node.name": "hdmi", "device.class": "monitor" } },
-      { index: 30, name: `${VIRTUAL_SINK}.monitor`, properties: { "node.name": VIRTUAL_SINK, "device.class": "monitor" } },
+      {
+        index: 30,
+        name: `${VIRTUAL_SINK}.monitor`,
+        properties: { "node.name": VIRTUAL_SINK, "device.class": "monitor" },
+      },
     ]
     expect(
       hasProductionCapture(
         sinks,
         sources,
         [{ index: 1, source: 10, properties: { "media.role": "music" } }],
-        ["speakers", VIRTUAL_SINK]
-      )
+        ["speakers", VIRTUAL_SINK],
+      ),
     ).toBe(false)
     expect(
       hasProductionCapture(
         sinks,
         sources,
         [{ index: 2, source: 20, properties: { "media.role": "Production" } }],
-        ["speakers", VIRTUAL_SINK]
-      )
+        ["speakers", VIRTUAL_SINK],
+      ),
     ).toBe(false)
     expect(
       hasProductionCapture(
         sinks,
         sources,
         [{ index: 3, source: 30, properties: { "media.role": "production" } }],
-        ["speakers", VIRTUAL_SINK]
-      )
+        ["speakers", VIRTUAL_SINK],
+      ),
     ).toBe(true)
     expect(
       hasProductionCapture(
         sinks,
         sources,
-        [{ index: 4, source: 99, properties: { "media.role": "Production", "stream.capture.sink": "true", "target.object": "speakers" } }],
-        ["speakers"]
-      )
+        [
+          {
+            index: 4,
+            source: 99,
+            properties: { "media.role": "Production", "stream.capture.sink": "true", "target.object": "speakers" },
+          },
+        ],
+        ["speakers"],
+      ),
     ).toBe(true)
   })
 
@@ -163,7 +173,9 @@ describe("nomusic", () => {
         const fx = yield* makeFakeServer()
         const paths = yield* Paths
         const fs = yield* FileSystem.FileSystem
-        const file = fs.readFileString(`${fx.nomusicHome}/run/state.json`).pipe(Effect.map((text) => fromJson(NomusicState, text)))
+        const file = fs
+          .readFileString(`${fx.nomusicHome}/run/state.json`)
+          .pipe(Effect.map((text) => fromJson(NomusicState, text)))
         const cliEnv = { NOMUSIC_HOME: fx.nomusicHome, PORTLESS_DIR: fx.portlessDir }
         const cli = (...args: Array<string>) => exec("bun", [paths.cliPath, ...args], cliEnv)
         const api = fx.client.nomusic
@@ -181,7 +193,11 @@ describe("nomusic", () => {
         const activeFile = yield* file
         expect(activeFile).toEqual(active)
         // Only input 11 moved; inputs 12 (target.object), 13 (nomusic-out), 14 (other sink), 16 (dont-move) stayed put.
-        expect(fx.playback.calls).toEqual([`start one ${VIRTUAL_SINK} speakers`, `default ${VIRTUAL_SINK}`, `move 11 ${VIRTUAL_SINK}`])
+        expect(fx.playback.calls).toEqual([
+          `start one ${VIRTUAL_SINK} speakers`,
+          `default ${VIRTUAL_SINK}`,
+          `move 11 ${VIRTUAL_SINK}`,
+        ])
 
         for (const backend of ["unknown", "missing"]) {
           const refused = yield* api.set({ payload: { backend } }).pipe(Effect.flip)
@@ -209,7 +225,12 @@ describe("nomusic", () => {
         expect(stopped).toMatchObject({ on: false, backend: "two", targetSink: "" })
         const stoppedFile = yield* file
         expect(stoppedFile).toEqual(stopped)
-        expect(Array.takeRight(fx.playback.calls, 4)).toEqual(["default speakers", "move 11 speakers", "move 15 speakers", "stop"])
+        expect(Array.takeRight(fx.playback.calls, 4)).toEqual([
+          "default speakers",
+          "move 11 speakers",
+          "move 15 speakers",
+          "stop",
+        ])
 
         const status = yield* cli("status", "--json")
         expect(status.code).toBe(0)
@@ -221,7 +242,7 @@ describe("nomusic", () => {
         })
         expect(missing.code).toBe(1)
         expect(missing.err).toContain("nomusic server is not running")
-      })
+      }),
     ))
 
   test("rolls back failed routing and refuses conflict with existing virtual sink", () =>
@@ -240,7 +261,7 @@ describe("nomusic", () => {
         const conflict = yield* api.set({ payload: { on: true } }).pipe(Effect.flip)
         expect(conflict._tag).toBe("NomusicError")
         expect(fx.playback.calls).toHaveLength(5)
-      })
+      }),
     ))
 
   test("restores default sink and streams on backend exit, server shutdown, and startup recovery", () =>
@@ -258,7 +279,9 @@ describe("nomusic", () => {
         yield* fx.playback.crash
         const stopped = yield* fx.client.nomusic
           .state()
-          .pipe(Effect.repeat({ while: (state) => state.on, schedule: Schedule.spaced(Duration.millis(10)), times: 100 }))
+          .pipe(
+            Effect.repeat({ while: (state) => state.on, schedule: Schedule.spaced(Duration.millis(10)), times: 100 }),
+          )
         expect(stopped.on).toBe(false)
         expect(stopped.error).toContain("exit 1")
         expect(Array.takeRight(fx.playback.calls, 3)).toEqual(["default speakers", "move 11 speakers", "stop"])
@@ -271,7 +294,7 @@ describe("nomusic", () => {
         expect(recovered.playback.calls).toEqual(["default speakers"])
         const recoveredState = yield* recovered.client.nomusic.state()
         expect(recoveredState).toMatchObject({ on: false, backend: "two", targetSink: "" })
-      })
+      }),
     ))
 
   test("refuses toggling or switching backend while a Production stream captures the monitor", () =>
@@ -308,6 +331,6 @@ describe("nomusic", () => {
         fx.playback.setRecording("none")
         const off = yield* api.set({ payload: { on: false } })
         expect(off.on).toBe(false)
-      })
+      }),
     ))
 })

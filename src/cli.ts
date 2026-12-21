@@ -12,8 +12,8 @@ const report = (error: { readonly message: string }) =>
     Effect.andThen(
       Effect.sync(() => {
         process.exitCode = 1
-      })
-    )
+      }),
+    ),
   )
 
 const platform = Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)
@@ -32,6 +32,6 @@ BunRuntime.runMain(
       SystemdServiceError: report,
       RegistryError: report,
       UrlFileError: report,
-    })
-  )
+    }),
+  ),
 )

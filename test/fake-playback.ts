@@ -9,7 +9,7 @@ const input = (
   index: number,
   name: string,
   sink = 1,
-  extra: Partial<PlaybackInput["properties"]> = {}
+  extra: Partial<PlaybackInput["properties"]> = {},
 ): PlaybackInput => ({
   index,
   sink,
@@ -89,7 +89,7 @@ export const fakePlayback = Effect.gen(function* () {
           Effect.sync(() => {
             running = false
             calls.push("stop")
-          })
+          }),
       ),
   })
 
@@ -119,19 +119,34 @@ export const fakePlayback = Effect.gen(function* () {
         base.push({
           index: 202,
           source: 1,
-          properties: { "node.name": "crec-desktop", "media.role": "production", "stream.capture.sink": "true", "target.object": "speakers" },
+          properties: {
+            "node.name": "crec-desktop",
+            "media.role": "production",
+            "stream.capture.sink": "true",
+            "target.object": "speakers",
+          },
         })
       } else if (sink === "hdmi") {
         base.push({
           index: 203,
           source: 2,
-          properties: { "node.name": "crec-desktop", "media.role": "production", "stream.capture.sink": "true", "target.object": "hdmi" },
+          properties: {
+            "node.name": "crec-desktop",
+            "media.role": "production",
+            "stream.capture.sink": "true",
+            "target.object": "hdmi",
+          },
         })
       } else if (sink === "virtual") {
         base.push({
           index: 204,
           source: 3,
-          properties: { "node.name": "crec-desktop", "media.role": "production", "stream.capture.sink": "true", "target.object": VIRTUAL_SINK },
+          properties: {
+            "node.name": "crec-desktop",
+            "media.role": "production",
+            "stream.capture.sink": "true",
+            "target.object": VIRTUAL_SINK,
+          },
         })
       }
       sourceOutputs = base

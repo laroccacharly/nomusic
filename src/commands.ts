@@ -13,7 +13,10 @@ import { serverLayer } from "./server.ts"
 import { Nomusic } from "./service.ts"
 
 const encode = Schema.encodeEffect(Schema.fromJsonString(NomusicState))
-const json = Flag.Boolean("json").pipe(Flag.withDescription("Print playback state and available backends as JSON"), Flag.withDefault(false))
+const json = Flag.Boolean("json").pipe(
+  Flag.withDescription("Print playback state and available backends as JSON"),
+  Flag.withDefault(false),
+)
 
 const describe = (state: NomusicState) => {
   let status = "off"
@@ -34,13 +37,13 @@ const print = (state: NomusicState, asJson: boolean) => {
 const showStatus = (flags: { readonly json: boolean }) =>
   serverClient.pipe(
     Effect.flatMap((client) => client.nomusic.state()),
-    Effect.flatMap((state) => print(state, flags.json))
+    Effect.flatMap((state) => print(state, flags.json)),
   )
 
 const applyChange = (payload: NomusicChange, asJson: boolean) =>
   serverClient.pipe(
     Effect.flatMap((client) => client.nomusic.set({ payload })),
-    Effect.flatMap((state) => print(state, asJson))
+    Effect.flatMap((state) => print(state, asJson)),
   )
 
 const switchCommand = (name: string, on: boolean | "toggle", description: string) =>
@@ -49,7 +52,7 @@ const switchCommand = (name: string, on: boolean | "toggle", description: string
 const backendCommand = Command.make(
   "backend",
   { id: Argument.String("ID").pipe(Argument.withDescription("Backend identifier")), json },
-  (flags) => applyChange({ backend: flags.id }, flags.json)
+  (flags) => applyChange({ backend: flags.id }, flags.json),
 ).pipe(Command.withDescription("Select the suppression backend, switching immediately if active."))
 
 const liveServices = Nomusic.layer.pipe(Layer.provide(Layer.mergeAll(Playback.layer, Backends.layer)))
@@ -70,12 +73,14 @@ const plugin = pluginCommand(Paths.useSync((paths) => ({ root: paths.pluginDir }
 export const nomusicCommand = Command.make("nomusic", { json }, showStatus).pipe(
   Command.withDescription("Suppress music and background noise in live headphone playback via PipeWire."),
   Command.withSubcommands([
-    Command.make("status", { json }, showStatus).pipe(Command.withDescription("Show suppression status and available backends.")),
+    Command.make("status", { json }, showStatus).pipe(
+      Command.withDescription("Show suppression status and available backends."),
+    ),
     switchCommand("on", true, "Enable live music suppression."),
     switchCommand("off", false, "Disable live music suppression and restore direct playback."),
     switchCommand("toggle", "toggle", "Toggle live music suppression on or off."),
     backendCommand,
     serviceCommand,
     plugin,
-  ])
+  ]),
 )

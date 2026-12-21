@@ -59,28 +59,28 @@ export const deepFilter = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const probe = Effect.gen(function* () {
     if (Bun.which("pipewire") === null || Bun.which("pactl") === null) return nomusicErrors.missingTools
-    if (!(yield* fs.exists(paths.deepFilterPlugin).pipe(Effect.orElseSucceed(() => false)))) return nomusicErrors.missingPlugin(paths.deepFilterPlugin)
+    if (!(yield* fs.exists(paths.deepFilterPlugin).pipe(Effect.orElseSucceed(() => false))))
+      return nomusicErrors.missingPlugin(paths.deepFilterPlugin)
     return ""
   })
 
-  const start = Effect.fn("deepFilter.start")(
-    function* (output: Output) {
-      yield* fs.makeDirectory(paths.runtimeDir, { recursive: true })
-      const config = yield* fs.makeTempFileScoped({ directory: paths.runtimeDir, suffix: ".conf" })
-      yield* fs.writeFileString(config, deepFilterConfig(paths.deepFilterPlugin, output))
-      const handle = yield* spawner.spawn(
-        ChildProcess.make("pipewire", ["-c", config], {
-          stdin: "ignore",
-          stdout: "inherit",
-          stderr: "inherit",
-          forceKillAfter: COMMAND_TIMEOUT,
-        })
-      )
-      const wait = handle.exitCode.pipe(Effect.match({ onSuccess: (code) => `exit code ${code}`, onFailure: (error) => error.message }))
-      return { wait }
-    },
-    Effect.mapError(failed)
-  )
+  const start = Effect.fn("deepFilter.start")(function* (output: Output) {
+    yield* fs.makeDirectory(paths.runtimeDir, { recursive: true })
+    const config = yield* fs.makeTempFileScoped({ directory: paths.runtimeDir, suffix: ".conf" })
+    yield* fs.writeFileString(config, deepFilterConfig(paths.deepFilterPlugin, output))
+    const handle = yield* spawner.spawn(
+      ChildProcess.make("pipewire", ["-c", config], {
+        stdin: "ignore",
+        stdout: "inherit",
+        stderr: "inherit",
+        forceKillAfter: COMMAND_TIMEOUT,
+      }),
+    )
+    const wait = handle.exitCode.pipe(
+      Effect.match({ onSuccess: (code) => `exit code ${code}`, onFailure: (error) => error.message }),
+    )
+    return { wait }
+  }, Effect.mapError(failed))
 
   return {
     id: "deepfilternet3",

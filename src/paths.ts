@@ -7,7 +7,7 @@ const envOr = (name: string, fallback: string) =>
     Config.map((value) => {
       if (value === "") return fallback
       return value
-    })
+    }),
   )
 
 const expandHome = (home: string) => String.replace(/^~(?=\/|$)/u, home)
@@ -50,6 +50,6 @@ export class Paths extends Context.Service<Paths, PathsShape>()("nomusic/paths")
         cliPath: path.join(packageDir, "src", "cli.ts"),
         pluginDir: path.join(packageDir, "plugin"),
       })
-    }).pipe(Effect.orDie)
+    }).pipe(Effect.orDie),
   )
 }

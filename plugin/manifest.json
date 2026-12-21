@@ -5,9 +5,7 @@
   "version": "0.1.0",
   "license": "MIT",
   "description": "Toggle live music and background suppression on headphone playback from the Omarchy bar.",
-  "kinds": [
-    "bar-widget"
-  ],
+  "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },

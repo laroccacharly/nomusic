@@ -12,7 +12,7 @@ const isTrue = (value: Option.Option<string | boolean>) => Option.exists(value, 
 const sinkIndex = (audio: Audio, name: string) =>
   audio.sinks.pipe(
     Effect.map(Array.findFirst((sink) => sink.name === name)),
-    Effect.map(Option.map((sink) => sink.index))
+    Effect.map(Option.map((sink) => sink.index)),
   )
 
 const targetOf = Effect.fn("nomusic.target")(function* (audio: Audio): Effect.fn.Return<string, NomusicError> {
@@ -40,7 +40,7 @@ export const movable = (inputs: ReadonlyArray<PlaybackInput>, sink: number) =>
 const monitorIndices = (
   sinks: ReadonlyArray<PlaybackSink>,
   sources: ReadonlyArray<PlaybackSource>,
-  sinkNames: ReadonlyArray<string>
+  sinkNames: ReadonlyArray<string>,
 ): ReadonlySet<number> => {
   const wanted = new Set(Array.filter(sinkNames, String.isNonEmpty))
   const wantedMonitors = new Set(Array.map(Array.fromIterable(wanted), (sink) => `${sink}.monitor`))
@@ -60,7 +60,7 @@ export const hasProductionCapture = (
   sinks: ReadonlyArray<PlaybackSink>,
   sources: ReadonlyArray<PlaybackSource>,
   sourceOutputs: ReadonlyArray<PlaybackSourceOutput>,
-  sinkNames: ReadonlyArray<string>
+  sinkNames: ReadonlyArray<string>,
 ): boolean => {
   const wanted = new Set(Array.filter(sinkNames, String.isNonEmpty))
   if (wanted.size === 0) return false
@@ -68,13 +68,16 @@ export const hasProductionCapture = (
   return Array.some(sourceOutputs, (output) => {
     if (String.toLowerCase(output.properties["media.role"] ?? "") !== "production") return false
     if (monitors.has(output.source)) return true
-    return isTrue(Option.fromUndefinedOr(output.properties["stream.capture.sink"])) && wanted.has(output.properties["target.object"] ?? "")
+    return (
+      isTrue(Option.fromUndefinedOr(output.properties["stream.capture.sink"])) &&
+      wanted.has(output.properties["target.object"] ?? "")
+    )
   })
 }
 
 export const requireNoRecording = Effect.fn("nomusic.requireNoRecording")(function* (
   audio: Audio,
-  sinkNames: ReadonlyArray<string>
+  sinkNames: ReadonlyArray<string>,
 ): Effect.fn.Return<void, NomusicError | RecordingActiveError> {
   const [sinks, sources, sourceOutputs] = yield* Effect.all([audio.sinks, audio.sources, audio.sourceOutputs], {
     concurrency: "unbounded",
@@ -90,17 +93,18 @@ const move = (audio: Audio, input: PlaybackInput, to: string) =>
     Effect.catch((error) =>
       audio.inputs.pipe(
         Effect.flatMap((remaining) => {
-          if (Array.some(remaining, (item) => item.index === input.index && item.sink === input.sink)) return Effect.fail(error)
+          if (Array.some(remaining, (item) => item.index === input.index && item.sink === input.sink))
+            return Effect.fail(error)
           return Effect.void
-        })
-      )
-    )
+        }),
+      ),
+    ),
   )
 
 const moveFrom = Effect.fn("nomusic.moveFrom")(function* (
   audio: Audio,
   from: string,
-  to: string
+  to: string,
 ): Effect.fn.Return<void, NomusicError> {
   const source = yield* sinkIndex(audio, from)
   if (Option.isNone(source)) return
@@ -113,16 +117,22 @@ const moveFrom = Effect.fn("nomusic.moveFrom")(function* (
 })
 
 export const restore = (audio: Audio, target: string) =>
-  audio.setDefault(target).pipe(
-    Effect.catch(Effect.logError),
-    Effect.andThen(moveFrom(audio, VIRTUAL_SINK, target)),
-    Effect.catch(Effect.logError)
-  )
+  audio
+    .setDefault(target)
+    .pipe(
+      Effect.catch(Effect.logError),
+      Effect.andThen(moveFrom(audio, VIRTUAL_SINK, target)),
+      Effect.catch(Effect.logError),
+    )
 
 const connect = Effect.fn("nomusic.connect")(function* (
   backend: Backend,
-  audio: Audio
-): Effect.fn.Return<{ readonly targetSink: string; readonly wait: Effect.Effect<string> }, NomusicError | RecordingActiveError, Scope.Scope> {
+  audio: Audio,
+): Effect.fn.Return<
+  { readonly targetSink: string; readonly wait: Effect.Effect<string> },
+  NomusicError | RecordingActiveError,
+  Scope.Scope
+> {
   const targetSink = yield* targetOf(audio)
   yield* requireNoRecording(audio, [targetSink])
   const process = yield* backend.start({
@@ -133,7 +143,9 @@ const connect = Effect.fn("nomusic.connect")(function* (
   const watch = yield* Effect.forkScoped(process.wait)
   const wait = Fiber.join(watch)
   const switchOutput = Effect.gen(function* () {
-    yield* sinkIndex(audio, VIRTUAL_SINK).pipe(Effect.repeat({ schedule: Schedule.spaced(NODE_RETRY), while: Option.isNone }))
+    yield* sinkIndex(audio, VIRTUAL_SINK).pipe(
+      Effect.repeat({ schedule: Schedule.spaced(NODE_RETRY), while: Option.isNone }),
+    )
     // LIFO: roll back even a partial switch, while the backend still owns its sink.
     yield* Effect.addFinalizer(() => restore(audio, targetSink))
     yield* audio.setDefault(VIRTUAL_SINK)
@@ -141,7 +153,7 @@ const connect = Effect.fn("nomusic.connect")(function* (
   })
   yield* Effect.raceFirst(
     switchOutput,
-    wait.pipe(Effect.flatMap((message) => Effect.fail(new NomusicError({ message: nomusicErrors.stopped(message) }))))
+    wait.pipe(Effect.flatMap((message) => Effect.fail(new NomusicError({ message: nomusicErrors.stopped(message) })))),
   )
   return { targetSink, wait }
 })
@@ -151,5 +163,5 @@ export const route = (backend: Backend, audio: Audio) =>
     Effect.timeoutOrElse({
       duration: START_TIMEOUT,
       orElse: () => Effect.fail(new NomusicError({ message: nomusicErrors.startup })),
-    })
+    }),
   )

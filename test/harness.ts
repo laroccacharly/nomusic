@@ -18,7 +18,7 @@ export interface Ran {
 export const exec = (
   command: string,
   args: ReadonlyArray<string>,
-  env: Readonly<Record<string, string>> = {}
+  env: Readonly<Record<string, string>> = {},
 ): Effect.Effect<Ran, never, ChildProcessSpawner.ChildProcessSpawner> =>
   ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
     spawner.spawn(ChildProcess.make(command, [...args], { env, extendEnv: true, stdin: "ignore" })).pipe(
@@ -29,15 +29,17 @@ export const exec = (
             handle.stderr.pipe(Stream.decodeText, Stream.mkString),
             handle.exitCode,
           ],
-          { concurrency: "unbounded" }
-        )
+          { concurrency: "unbounded" },
+        ),
       ),
       Effect.map(([out, err, code]) => ({ code: Number(code), out: String.trim(out), err: String.trim(err) })),
-      Effect.scoped
-    )
+      Effect.scoped,
+    ),
   ).pipe(Effect.orDie)
 
 export const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 
-export const fromJson = <S extends Schema.Top & { readonly DecodingServices: never }>(schema: S, text: string): S["Type"] =>
-  Schema.decodeSync(Schema.fromJsonString(schema))(text)
+export const fromJson = <S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
+  text: string,
+): S["Type"] => Schema.decodeSync(Schema.fromJsonString(schema))(text)

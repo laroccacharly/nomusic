@@ -28,7 +28,9 @@ interface Model {
 
 const context = {}
 createContext(context)
-const script = await runTest(FileSystem.FileSystem.use((fs) => fs.readFileString(`${import.meta.dir}/../plugin/Model.js`)))
+const script = await runTest(
+  FileSystem.FileSystem.use((fs) => fs.readFileString(`${import.meta.dir}/../plugin/Model.js`)),
+)
 runInContext(script, context)
 const model: Model = runInContext("({ plain, parseState, command })", context)
 
@@ -39,7 +41,7 @@ test("plugin Model.js parses state, neutralizes markup, rejects invalid input, a
     { id: "--help", label: "bad" },
   ]
   const parsed = model.parseState(
-    toJson({ on: true, backend: "deepfilternet3", targetSink: "alsa_output.<bad>", error: "", backends })
+    toJson({ on: true, backend: "deepfilternet3", targetSink: "alsa_output.<bad>", error: "", backends }),
   )
   expect(parsed.loaded).toBe(true)
   expect(parsed.on).toBe(true)

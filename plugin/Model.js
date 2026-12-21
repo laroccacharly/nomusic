@@ -15,7 +15,9 @@ function parseObject(text) {
 
 // The bar's tooltip may use AutoText. Never pass markup to it.
 function plain(text) {
-  return String(text || "").replace(/</g, "‹").replace(/>/g, "›")
+  return String(text || "")
+    .replace(/</g, "‹")
+    .replace(/>/g, "›")
 }
 
 function parseState(text) {

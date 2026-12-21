@@ -13,6 +13,6 @@ export class NomusicApi extends HttpApi.make("nomusic").add(
         RecordingActiveError.pipe(HttpApiSchema.status(409)),
         NomusicError.pipe(HttpApiSchema.status(500)),
       ],
-    })
-  )
+    }),
+  ),
 ) {}

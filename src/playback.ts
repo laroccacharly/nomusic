@@ -66,7 +66,7 @@ export class Playback extends Context.Service<
       const execute = Effect.fn("playback.run")(
         function* (command: string, ...args: Array<string>) {
           const handle = yield* spawner.spawn(
-            ChildProcess.make("pactl", [command, ...args], { stdin: "ignore", forceKillAfter: COMMAND_TIMEOUT })
+            ChildProcess.make("pactl", [command, ...args], { stdin: "ignore", forceKillAfter: COMMAND_TIMEOUT }),
           )
           const [out, err, code] = yield* Effect.all(
             [
@@ -74,20 +74,20 @@ export class Playback extends Context.Service<
               handle.stderr.pipe(Stream.decodeText, Stream.mkString),
               handle.exitCode,
             ],
-            { concurrency: "unbounded" }
+            { concurrency: "unbounded" },
           )
           if (code !== 0) return yield* new NomusicError({ message: `pactl ${command}: ${String.trim(err)}` })
           return String.trim(out)
         },
         Effect.scoped,
-        Effect.mapError(failed)
+        Effect.mapError(failed),
       )
       const run = (command: string, ...args: Array<string>) =>
         execute(command, ...args).pipe(
           Effect.timeoutOrElse({
             duration: COMMAND_TIMEOUT,
             orElse: () => Effect.fail(new NomusicError({ message: nomusicErrors.timeout(command) })),
-          })
+          }),
         )
 
       return Playback.of({
@@ -95,10 +95,13 @@ export class Playback extends Context.Service<
         sinks: run("-f", "json", "list", "sinks").pipe(Effect.flatMap(decodeSinks), Effect.mapError(failed)),
         sources: run("-f", "json", "list", "sources").pipe(Effect.flatMap(decodeSources), Effect.mapError(failed)),
         inputs: run("-f", "json", "list", "sink-inputs").pipe(Effect.flatMap(decodeInputs), Effect.mapError(failed)),
-        sourceOutputs: run("-f", "json", "list", "source-outputs").pipe(Effect.flatMap(decodeSourceOutputs), Effect.mapError(failed)),
+        sourceOutputs: run("-f", "json", "list", "source-outputs").pipe(
+          Effect.flatMap(decodeSourceOutputs),
+          Effect.mapError(failed),
+        ),
         setDefault: (sink) => run("set-default-sink", sink).pipe(Effect.asVoid),
         move: (input, sink) => run("move-sink-input", `${input}`, sink).pipe(Effect.asVoid),
       })
-    })
+    }),
   )
 }

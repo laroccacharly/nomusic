@@ -11,4 +11,7 @@ export const serverClient: Effect.Effect<
   NomusicClient["Service"],
   ServerUnavailableError,
   FileSystem.FileSystem | HttpClient.HttpClient
-> = discover(SERVICE_NAME, { overrideEnv: SERVER_URL_ENV }).pipe(Effect.mapError(unavailable), Effect.flatMap(NomusicClient.make))
+> = discover(SERVICE_NAME, { overrideEnv: SERVER_URL_ENV }).pipe(
+  Effect.mapError(unavailable),
+  Effect.flatMap(NomusicClient.make),
+)
