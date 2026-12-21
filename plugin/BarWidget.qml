@@ -17,6 +17,7 @@ BarWidget {
 
   readonly property bool isOn: previewOn || service.active
   readonly property string activeLabel: service.label !== "" ? service.label : "DeepFilterNet3"
+  readonly property string activeError: service.error !== "" ? service.error : hotkey.lastError
   readonly property color foreground: bar && bar.foreground !== undefined ? bar.foreground : Commons.Color.popups.text
   readonly property color urgent: bar && bar.urgent !== undefined ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
@@ -36,7 +37,7 @@ BarWidget {
 
   function tooltip() {
     var lines = [statusSummary()]
-    if (service.error !== "") lines.push(service.error)
+    if (activeError !== "") lines.push(activeError)
     lines.push(strings.t("tooltip.hint"))
     return Model.plain(lines.join("\n"))
   }
@@ -49,6 +50,13 @@ BarWidget {
   Service {
     id: service
     settings: root.settings
+  }
+
+  Hotkey {
+    id: hotkey
+    owner: root
+    bar: root.bar
+    moduleName: root.moduleName
   }
 
   IpcHandler {
@@ -158,9 +166,9 @@ BarWidget {
 
       Text {
         textFormat: Text.PlainText
-        visible: service.error !== ""
+        visible: root.activeError !== ""
         width: parent.width
-        text: service.error
+        text: root.activeError
         color: root.urgent
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

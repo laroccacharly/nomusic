@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { createContext, runInContext } from "node:vm"
-import { FileSystem, String } from "effect"
-import { runTest, toJson } from "./harness.ts"
+import { Effect, FileSystem, String } from "effect"
+import { exec, runTest, toJson } from "./harness.ts"
 
 interface Backend {
   readonly id: string
@@ -21,9 +21,15 @@ interface ParsedState {
 }
 
 interface Model {
+  readonly TOGGLE_KEYS: string
+  readonly TOGGLE_KEYCODE: number
+  readonly TOGGLE_MODMASK: number
+  readonly TOGGLE_DESCRIPTION: string
   plain(text: string): string
   parseState(text: string): ParsedState
   command(bin: string, action: string, backendId?: string): ReadonlyArray<string>
+  toggleBindLua(shellBin: string): string
+  hasToggleBind(bindsJson: string): boolean
 }
 
 const context = {}
@@ -32,7 +38,10 @@ const script = await runTest(
   FileSystem.FileSystem.use((fs) => fs.readFileString(`${import.meta.dir}/../plugin/Model.js`)),
 )
 runInContext(script, context)
-const model: Model = runInContext("({ plain, parseState, command })", context)
+const model: Model = runInContext(
+  "({ TOGGLE_KEYS, TOGGLE_KEYCODE, TOGGLE_MODMASK, TOGGLE_DESCRIPTION, plain, parseState, command, toggleBindLua, hasToggleBind })",
+  context,
+)
 
 test("plugin Model.js parses state, neutralizes markup, rejects invalid input, and builds argv commands", () => {
   const backends = [
@@ -71,3 +80,38 @@ test("plugin Model.js parses state, neutralizes markup, rejects invalid input, a
   expect([...model.command("nomusic", "backend", "gpu-v1")]).toEqual(["nomusic", "backend", "gpu-v1"])
   expect([...model.command("", "unknown")]).toEqual(["nomusic", "toggle"])
 })
+
+test("plugin Model.js detects the Ctrl+Alt+Num7 toggle bind and emits valid Hyprland Lua", () =>
+  runTest(
+    Effect.gen(function* () {
+      expect(model.TOGGLE_KEYS).toBe("CTRL + ALT + code:79")
+      expect(model.TOGGLE_KEYCODE).toBe(79)
+      expect(model.TOGGLE_MODMASK).toBe(12)
+
+      const matching = { description: model.TOGGLE_DESCRIPTION, keycode: 79, modmask: 12 }
+      expect(model.hasToggleBind(toJson([matching]))).toBe(true)
+      expect(model.hasToggleBind(toJson([{ ...matching, modmask: 4 }]))).toBe(false)
+      expect(model.hasToggleBind(toJson([{ ...matching, keycode: 85 }]))).toBe(false)
+      expect(model.hasToggleBind(toJson([{ ...matching, description: "Switch to workspace 7" }]))).toBe(false)
+      expect(model.hasToggleBind("not json")).toBe(false)
+
+      const luaHarness = `
+        local unbinds, binds = {}, {}
+        hl = {
+          dsp = { exec_cmd = function(cmd) return { cmd = cmd } end },
+          unbind = function(keys) unbinds[#unbinds + 1] = keys end,
+          bind = function(keys, action, opts) binds[#binds + 1] = { keys = keys, cmd = action.cmd, desc = opts.description } end,
+        }
+        ${model.toggleBindLua("/usr/share/omarchy/bin/omarchy-shell")}
+        print(unbinds[1])
+        print(binds[1].keys .. "\\t" .. binds[1].cmd .. "\\t" .. binds[1].desc)
+      `
+      const ran = yield* exec("lua5.5", ["-e", luaHarness])
+      expect(ran.code).toBe(0)
+      expect(ran.err).toBe("")
+      expect(ran.out).toBe(
+        `CTRL + ALT + code:79\nCTRL + ALT + code:79\t/usr/share/omarchy/bin/omarchy-shell nomusic toggle\t${model.TOGGLE_DESCRIPTION}`,
+      )
+    }),
+  ),
+)

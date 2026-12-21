@@ -64,6 +64,45 @@ function command(bin, action, backendId) {
   return [executable, "toggle"]
 }
 
+// Ctrl + Alt + numpad 7 (evdev KEY_KP7 = 71, xkb = 79; CTRL = 4, ALT = 8).
+var TOGGLE_KEYS = "CTRL + ALT + code:79"
+var TOGGLE_KEYCODE = 79
+var TOGGLE_MODMASK = 12
+var TOGGLE_DESCRIPTION = "nomusic: toggle music suppression"
+
+function toggleBindLua(shellBin) {
+  var shell = String(shellBin || "omarchy-shell")
+  var cmd = shell + " nomusic toggle"
+  return (
+    "hl.unbind(" +
+    JSON.stringify(TOGGLE_KEYS) +
+    ")\n" +
+    "hl.bind(" +
+    JSON.stringify(TOGGLE_KEYS) +
+    ", hl.dsp.exec_cmd(" +
+    JSON.stringify(cmd) +
+    "), { description = " +
+    JSON.stringify(TOGGLE_DESCRIPTION) +
+    " })"
+  )
+}
+
+function hasToggleBind(bindsJson) {
+  try {
+    var parsed = JSON.parse(String(bindsJson || "[]"))
+    if (!(parsed instanceof Array)) return false
+    for (var i = 0; i < parsed.length; i++) {
+      var b = parsed[i]
+      if (b && b.description === TOGGLE_DESCRIPTION && b.keycode === TOGGLE_KEYCODE && b.modmask === TOGGLE_MODMASK) {
+        return true
+      }
+    }
+    return false
+  } catch (e) {
+    return false
+  }
+}
+
 // Nerd Font Material glyphs: music-off when suppressing music, headphones when idle.
 var glyphs = {
   on: "\u{f075b}",

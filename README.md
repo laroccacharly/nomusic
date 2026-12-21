@@ -1,6 +1,6 @@
 # nomusic
 
-Live music and background suppression for PipeWire headphone playback, with a CLI, systemd user service, and Omarchy bar widget.
+Live music and background suppression for PipeWire headphone playback, with a CLI, systemd user service, and Omarchy bar widget (toggle with Ctrl+Alt+Num7).
 
 ## Requirements
 

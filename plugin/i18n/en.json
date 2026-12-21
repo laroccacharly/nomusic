@@ -6,7 +6,7 @@
   "tooltip.on": "nomusic: on · %1\nTarget: %2",
   "tooltip.off": "nomusic: off · %1",
   "tooltip.offline": "nomusic: offline",
-  "tooltip.hint": "Left-click to toggle · Right-click for details",
+  "tooltip.hint": "Left-click or Ctrl+Alt+Num7 to toggle · Right-click for details",
   "popup.target": "Output: %1",
   "popup.backends": "Backends",
   "popup.turnOn": "Turn on",
