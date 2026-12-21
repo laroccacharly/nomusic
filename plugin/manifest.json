@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "nomusic",
+  "name": "nomusic",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Toggle live music and background suppression on headphone playback from the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "nomusic",
+    "description": "Toggle live music suppression on headphone playback and pick the active backend.",
+    "category": "Audio",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "command": "nomusic",
+      "runtimeDir": ""
+    },
+    "schema": [
+      {
+        "key": "command",
+        "type": "string",
+        "label": "nomusic command",
+        "defaultValue": "nomusic",
+        "description": "The nomusic CLI, on PATH or an absolute path."
+      },
+      {
+        "key": "runtimeDir",
+        "type": "path",
+        "label": "Runtime folder",
+        "defaultValue": "",
+        "description": "Where nomusic keeps state.json. Defaults to ~/.nomusic/run (or $NOMUSIC_HOME/run)."
+      }
+    ]
+  }
+}

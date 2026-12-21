@@ -1,0 +1,15 @@
+{
+  "title": "nomusic",
+  "status.on": "On · %1",
+  "status.off": "Off · %1",
+  "status.offline": "nomusic service not running",
+  "tooltip.on": "nomusic: on · %1\nTarget: %2",
+  "tooltip.off": "nomusic: off · %1",
+  "tooltip.offline": "nomusic: offline",
+  "tooltip.hint": "Left-click to toggle · Right-click for details",
+  "popup.target": "Output: %1",
+  "popup.backends": "Backends",
+  "popup.turnOn": "Turn on",
+  "popup.turnOff": "Turn off",
+  "popup.switching": "Switching…"
+}
