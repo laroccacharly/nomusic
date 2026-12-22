@@ -29,31 +29,26 @@ export const nullSinkArgs = (output: Output): ReadonlyArray<string> => [
 ]
 
 const exitReason = (exitCode: Effect.Effect<ChildProcessSpawner.ExitCode, { readonly message: string }>) =>
-  exitCode.pipe(
-    Effect.match({ onSuccess: (code) => `exit code ${code}`, onFailure: (error) => error.message }),
-  )
+  exitCode.pipe(Effect.match({ onSuccess: (code) => `exit code ${code}`, onFailure: (error) => error.message }))
 
-const runPactl = Effect.fn("scnetRoformer.pactl")(
-  function* (
-    spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
-    args: ReadonlyArray<string>,
-  ): Effect.fn.Return<string, NomusicError, Scope.Scope> {
-    const handle = yield* spawner
-      .spawn(ChildProcess.make("pactl", [...args], { stdin: "ignore", forceKillAfter: COMMAND_TIMEOUT }))
-      .pipe(Effect.mapError(failed))
-    const [out, err, code] = yield* Effect.all(
-      [
-        handle.stdout.pipe(Stream.decodeText, Stream.mkString),
-        handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-        handle.exitCode,
-      ],
-      { concurrency: "unbounded" },
-    ).pipe(Effect.mapError(failed))
-    if (code !== 0) return yield* new NomusicError({ message: `pactl ${args[0] ?? ""}: ${String.trim(err)}` })
-    return String.trim(out)
-  },
-  Effect.scoped,
-)
+const runPactl = Effect.fn("scnetRoformer.pactl")(function* (
+  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
+  args: ReadonlyArray<string>,
+): Effect.fn.Return<string, NomusicError, Scope.Scope> {
+  const handle = yield* spawner
+    .spawn(ChildProcess.make("pactl", [...args], { stdin: "ignore", forceKillAfter: COMMAND_TIMEOUT }))
+    .pipe(Effect.mapError(failed))
+  const [out, err, code] = yield* Effect.all(
+    [
+      handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+      handle.stderr.pipe(Stream.decodeText, Stream.mkString),
+      handle.exitCode,
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(Effect.mapError(failed))
+  if (code !== 0) return yield* new NomusicError({ message: `pactl ${args[0] ?? ""}: ${String.trim(err)}` })
+  return String.trim(out)
+}, Effect.scoped)
 
 export const scnetRoformer = Effect.gen(function* () {
   const paths = yield* Paths

@@ -162,5 +162,4 @@ test("plugin Model.js detects the Ctrl+Alt+Num7 toggle bind and emits valid Hypr
         `CTRL + ALT + code:79\nCTRL + ALT + code:79\t/usr/share/omarchy/bin/omarchy-shell nomusic toggle\t${model.TOGGLE_DESCRIPTION}`,
       )
     }),
-  ),
-)
+  ))

@@ -82,7 +82,9 @@ describe("nomusic", () => {
     expect(args).toContain("rate=48000")
     expect(args).toContain("channels=2")
     expect(args).toContain("channel_map=front-left,front-right")
-    expect(args).toContain(`sink_properties=device.description="nomusic" ${FILTER_TARGET_PROP}="speakers\\"\\\\test\\n}"`)
+    expect(args).toContain(
+      `sink_properties=device.description="nomusic" ${FILTER_TARGET_PROP}="speakers\\"\\\\test\\n}"`,
+    )
   })
 
   test("DeepFilterNet3 exposes filter.target-sink on capture.props and pins playback.props", () =>
