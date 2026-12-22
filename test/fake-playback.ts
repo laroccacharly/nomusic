@@ -73,9 +73,10 @@ export const fakePlayback = Effect.gen(function* () {
     }),
   })
 
-  const backend = (id: string, reason = ""): Backend => ({
+  const backend = (id: string, device: "cpu" | "gpu" = "cpu", reason = ""): Backend => ({
     id,
     label: id,
+    device,
     description: "test",
     probe: Effect.succeed(reason),
     start: (output) =>
@@ -93,7 +94,11 @@ export const fakePlayback = Effect.gen(function* () {
       ),
   })
 
-  const backends = Layer.succeed(Backends, [backend("one"), backend("two"), backend("missing", "not installed")])
+  const backends = Layer.succeed(Backends, [
+    backend("one", "cpu"),
+    backend("two", "gpu"),
+    backend("missing", "gpu", "not installed"),
+  ])
 
   return {
     layer: Layer.merge(playback, backends),

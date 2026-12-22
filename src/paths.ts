@@ -18,10 +18,13 @@ export interface PathsShape {
   readonly dirname: Path.Path["dirname"]
   readonly basename: Path.Path["basename"]
   readonly nomusicHome: string
+  readonly cacheDir: string
+  readonly modelCacheDir: string
   readonly runtimeDir: string
   readonly statePath: string
   readonly deepFilterPlugin: string
   readonly packageDir: string
+  readonly pythonDir: string
   readonly cliPath: string
   readonly pluginDir: string
 }
@@ -34,6 +37,8 @@ export class Paths extends Context.Service<Paths, PathsShape>()("nomusic/paths")
       const home = homedir()
       const rawHome = yield* envOr("NOMUSIC_HOME", path.join(home, ".nomusic"))
       const nomusicHome = path.resolve(expandHome(home)(rawHome))
+      const cacheDir = path.join(nomusicHome, "cache")
+      const modelCacheDir = path.join(cacheDir, "models")
       const runtimeDir = path.join(nomusicHome, "run")
       const packageDir = path.join(import.meta.dir, "..")
 
@@ -43,10 +48,13 @@ export class Paths extends Context.Service<Paths, PathsShape>()("nomusic/paths")
         dirname: path.dirname,
         basename: path.basename,
         nomusicHome,
+        cacheDir,
+        modelCacheDir,
         runtimeDir,
         statePath: path.join(runtimeDir, "state.json"),
         deepFilterPlugin: "/usr/lib/ladspa/libdeep_filter_ladspa.so",
         packageDir,
+        pythonDir: path.join(packageDir, "python"),
         cliPath: path.join(packageDir, "src", "cli.ts"),
         pluginDir: path.join(packageDir, "plugin"),
       })

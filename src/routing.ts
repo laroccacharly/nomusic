@@ -161,7 +161,7 @@ const connect = Effect.fn("nomusic.connect")(function* (
 export const route = (backend: Backend, audio: Audio) =>
   connect(backend, audio).pipe(
     Effect.timeoutOrElse({
-      duration: START_TIMEOUT,
+      duration: backend.startTimeout ?? START_TIMEOUT,
       orElse: () => Effect.fail(new NomusicError({ message: nomusicErrors.startup })),
     }),
   )

@@ -1,11 +1,13 @@
-import { Array, Console, Effect, Layer, Schema } from "effect"
+import { Array, Console, Effect, Layer, Option, Schema, String } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { pluginCommand } from "effect-lib/omarchy-plugin"
 import * as Portless from "effect-lib/portless"
 import * as Systemd from "effect-lib/systemd"
 import { SERVICE_NAME } from "#shared/constants"
+import { BackendUnavailableError } from "#shared/errors"
 import { type NomusicChange, NomusicState } from "#shared/state"
 import { serverClient } from "./client.ts"
+import { nomusicErrors } from "./errors.ts"
 import { Paths } from "./paths.ts"
 import { Playback } from "./playback.ts"
 import { Backends } from "./registry.ts"
@@ -24,7 +26,8 @@ const describe = (state: NomusicState) => {
   const lines = [`nomusic: ${status} (${state.backend})`]
   if (state.error !== "") lines.push(state.error)
   for (const backend of state.backends) {
-    lines.push(`  ${backend.id}  ${backend.label} — ${backend.reason || backend.description}`)
+    const tag = String.toUpperCase(backend.device)
+    lines.push(`  ${backend.id}  ${backend.label} [${tag}] — ${backend.reason || backend.description}`)
   }
   return Array.join(lines, "\n")
 }
@@ -55,6 +58,39 @@ const backendCommand = Command.make(
   (flags) => applyChange({ backend: flags.id }, flags.json),
 ).pipe(Command.withDescription("Select the suppression backend, switching immediately if active."))
 
+const prepareCommand = Command.make(
+  "prepare",
+  {
+    id: Argument.String("ID").pipe(
+      Argument.withDescription("Backend identifier to prepare (defaults to all preparable backends)"),
+      Argument.optional,
+    ),
+  },
+  (flags) =>
+    Effect.gen(function* () {
+      const registry = yield* Backends
+      const targets = Option.match(flags.id, {
+        onNone: () => Effect.succeed(Array.filter(registry, (item) => item.prepare !== undefined)),
+        onSome: (id) =>
+          Array.findFirst(registry, (item) => item.id === id).pipe(
+            Option.match({
+              onNone: () => Effect.fail(new BackendUnavailableError({ message: nomusicErrors.unavailable(id) })),
+              onSome: (item) => Effect.succeed([item]),
+            }),
+          ),
+      })
+      for (const backend of yield* targets) {
+        const reason = yield* backend.probe
+        if (reason !== "") return yield* new BackendUnavailableError({ message: reason })
+        if (backend.prepare !== undefined) {
+          yield* Console.log(`Preparing ${backend.label} (${backend.id})…`)
+          yield* backend.prepare
+        }
+        yield* Console.log(`${backend.label} (${backend.id}) is ready.`)
+      }
+    }),
+).pipe(Command.withDescription("Download and warm up a backend's runtime and model weights."))
+
 const liveServices = Nomusic.layer.pipe(Layer.provide(Layer.mergeAll(Playback.layer, Backends.layer)))
 const liveServerLayer = serverLayer.pipe(Layer.provide(Layer.mergeAll(liveServices, Portless.registryLayer())))
 const serve = Layer.launch(liveServerLayer)
@@ -80,6 +116,7 @@ export const nomusicCommand = Command.make("nomusic", { json }, showStatus).pipe
     switchCommand("off", false, "Disable live music suppression and restore direct playback."),
     switchCommand("toggle", "toggle", "Toggle live music suppression on or off."),
     backendCommand,
+    prepareCommand,
     serviceCommand,
     plugin,
   ]),

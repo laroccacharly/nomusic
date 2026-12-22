@@ -10,6 +10,7 @@ import { deepFilterConfig } from "../src/deepfilter.ts"
 import { Paths } from "../src/paths.ts"
 import { Backends } from "../src/registry.ts"
 import { hasProductionCapture, isPinned, movable } from "../src/routing.ts"
+import { nullSinkArgs } from "../src/scnet.ts"
 import { serverLayer } from "../src/server.ts"
 import { Nomusic } from "../src/service.ts"
 import { fakePlayback } from "./fake-playback.ts"
@@ -52,13 +53,15 @@ const makeFakeServer = Effect.fn("test.makeFakeServer")(function* (options?: {
 })
 
 describe("nomusic", () => {
-  test("the backend registry has stable, unique IDs and starts with deepfilternet3", () =>
+  test("the backend registry has stable, unique IDs and includes CPU and GPU backends", () =>
     runTest(
       Effect.gen(function* () {
         const registry = yield* Backends
         const ids = Array.map(registry, (item) => item.id)
-        expect(ids[0]).toBe("deepfilternet3")
+        expect(ids).toEqual(["deepfilternet3", "scnet-roformer"])
         expect(Array.dedupe(ids)).toEqual(ids)
+        expect(registry[0].device).toBe("cpu")
+        expect(registry[1]?.device).toBe("gpu")
         for (const backend of registry) {
           expect(backend.id).toMatch(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/u)
           expect(backend.label.length).toBeGreaterThan(0)
@@ -66,6 +69,21 @@ describe("nomusic", () => {
         }
       }).pipe(Effect.provide(Backends.layer)),
     ))
+
+  test("SCNet-RoFormer null sink args expose filter.target-sink and stereo 48 kHz monitor", () => {
+    const args = nullSinkArgs({
+      virtualSinkName: VIRTUAL_SINK,
+      virtualSinkDescription: "nomusic",
+      targetSink: 'speakers"\\test\n}',
+    })
+    expect(args).toContain("load-module")
+    expect(args).toContain("module-null-sink")
+    expect(args).toContain(`sink_name=${VIRTUAL_SINK}`)
+    expect(args).toContain("rate=48000")
+    expect(args).toContain("channels=2")
+    expect(args).toContain("channel_map=front-left,front-right")
+    expect(args).toContain(`sink_properties=device.description="nomusic" ${FILTER_TARGET_PROP}="speakers\\"\\\\test\\n}"`)
+  })
 
   test("DeepFilterNet3 exposes filter.target-sink on capture.props and pins playback.props", () =>
     runTest(

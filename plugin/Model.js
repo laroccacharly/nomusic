@@ -20,8 +20,22 @@ function plain(text) {
     .replace(/>/g, "›")
 }
 
+function deviceBadge(device) {
+  if (device === "gpu") return "GPU"
+  if (device === "cpu") return "CPU"
+  return ""
+}
+
+function findBackend(backends, id) {
+  if (!(backends instanceof Array) || typeof id !== "string" || id === "") return null
+  for (var i = 0; i < backends.length; i++) {
+    if (backends[i] && backends[i].id === id) return backends[i]
+  }
+  return null
+}
+
 function parseState(text) {
-  var empty = { loaded: false, on: false, backend: "", label: "", targetSink: "", error: "", backends: [] }
+  var empty = { loaded: false, on: false, backend: "", label: "", device: "", targetSink: "", error: "", backends: [] }
   if (typeof text !== "string" || text.length > 65536) return empty
   var raw = parseObject(text)
   if (!raw || typeof raw.on !== "boolean" || !(raw.backends instanceof Array) || raw.backends.length > 32) return empty
@@ -32,6 +46,7 @@ function parseState(text) {
     if (!isObject(item) || typeof item.id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(item.id)) continue
     var backend = {
       id: item.id,
+      device: item.device === "gpu" ? "gpu" : "cpu",
       label: typeof item.label === "string" ? item.label.slice(0, 100) : item.id,
       description: typeof item.description === "string" ? item.description.slice(0, 240) : "",
       reason: typeof item.reason === "string" ? item.reason.slice(0, 240) : "",
@@ -47,6 +62,7 @@ function parseState(text) {
     on: raw.on,
     backend: selected.id,
     label: selected.label,
+    device: selected.device,
     targetSink: targetSink,
     error: error || selected.reason,
     backends: backends,

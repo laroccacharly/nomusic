@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http"
 import pkg from "../package.json" with { type: "json" }
 import { nomusicCommand } from "./commands.ts"
 import { Paths } from "./paths.ts"
+import { Backends } from "./registry.ts"
 
 const report = (error: { readonly message: string }) =>
   Console.error(`nomusic: ${error.message}`).pipe(
@@ -17,7 +18,8 @@ const report = (error: { readonly message: string }) =>
   )
 
 const platform = Layer.mergeAll(BunServices.layer, FetchHttpClient.layer)
-const mainLayer = Paths.layer.pipe(Layer.provideMerge(platform))
+const baseLayer = Paths.layer.pipe(Layer.provideMerge(platform))
+const mainLayer = Backends.layer.pipe(Layer.provideMerge(baseLayer))
 
 BunRuntime.runMain(
   Command.run(nomusicCommand, { version: pkg.version }).pipe(

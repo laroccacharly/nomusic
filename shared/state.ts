@@ -1,8 +1,12 @@
 import { Schema } from "effect"
 
+export const BackendDevice = Schema.Literals(["cpu", "gpu"])
+export type BackendDevice = typeof BackendDevice.Type
+
 export const BackendInfo = Schema.Struct({
   id: Schema.NonEmptyString,
   label: Schema.String,
+  device: BackendDevice,
   description: Schema.String,
   reason: Schema.String,
 })

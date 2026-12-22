@@ -14,14 +14,30 @@ BarWidget {
 
   property bool popupOpen: false
   property bool previewOn: false
+  property string previewDevice: ""
 
   readonly property bool isOn: previewOn || service.active
-  readonly property string activeLabel: service.label !== "" ? service.label : "DeepFilterNet3"
+  readonly property string activeLabel: {
+    var device = previewOn && previewDevice !== "" ? previewDevice : service.device
+    var label = service.label || service.backend
+    if (!service.loaded || (previewOn && previewDevice !== "")) {
+      device = device === "gpu" ? "gpu" : "cpu"
+      label = strings.t(device === "gpu" ? "preview.gpu" : "preview.cpu")
+    }
+    return strings.t("backend.title").arg(label).arg(Model.deviceBadge(device))
+  }
+  readonly property string switchingText: {
+    if (!service.busy) return ""
+    var target = Model.findBackend(service.backends, service.pendingBackend)
+    return target ? strings.t("popup.switchingTo").arg(target.label || target.id) : strings.t("popup.switching")
+  }
   readonly property string activeError: service.error !== "" ? service.error : hotkey.lastError
   readonly property color foreground: bar && bar.foreground !== undefined ? bar.foreground : Commons.Color.popups.text
   readonly property color urgent: bar && bar.urgent !== undefined ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property color hoverFill: bar ? Style.hoverFillFor(bar.foreground, Commons.Color.accent) : "transparent"
+
+  readonly property color selectedFill: bar ? Style.selectedFillFor(bar.foreground, Commons.Color.accent) : "transparent"
 
   function close() {
     popupOpen = false
@@ -30,13 +46,14 @@ BarWidget {
   function statusSummary() {
     if (!service.loaded && !previewOn) return strings.t("tooltip.offline")
     if (isOn) {
-      return strings.t("tooltip.on").arg(activeLabel).arg(service.targetSink || "default")
+      return strings.t("tooltip.on").arg(activeLabel).arg(service.targetSink || strings.t("tooltip.default"))
     }
     return strings.t("tooltip.off").arg(activeLabel)
   }
 
   function tooltip() {
     var lines = [statusSummary()]
+    if (service.busy) lines.push(switchingText)
     if (activeError !== "") lines.push(activeError)
     lines.push(strings.t("tooltip.hint"))
     return Model.plain(lines.join("\n"))
@@ -64,7 +81,7 @@ BarWidget {
     function toggle(): void { service.toggle() }
     function on(): void { service.turnOn() }
     function off(): void { service.turnOff() }
-    function status(): string { return root.statusSummary() }
+    function status(): string { return Model.plain(root.statusSummary()) }
   }
 
   WidgetButton {
@@ -90,7 +107,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(300))
+    contentWidth: popup.fittedContentWidth(Style.space(340))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Column {
@@ -115,6 +132,8 @@ BarWidget {
 
         Rectangle {
           id: togglePill
+          enabled: !service.busy
+          opacity: enabled ? 1 : 0.55
           implicitWidth: toggleLabel.implicitWidth + Style.space(16)
           implicitHeight: toggleLabel.implicitHeight + Style.space(8)
           radius: height / 2
@@ -124,7 +143,7 @@ BarWidget {
             id: toggleLabel
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: service.busy ? strings.t("popup.switching") : (root.isOn ? strings.t("popup.turnOff") : strings.t("popup.turnOn"))
+            text: root.isOn ? strings.t("popup.turnOff") : strings.t("popup.turnOn")
             color: root.isOn ? root.urgent : Commons.Color.popups.text
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -151,6 +170,17 @@ BarWidget {
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        visible: service.busy
+        width: parent.width
+        text: root.switchingText
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.Wrap
       }
 
       Text {
@@ -194,7 +224,9 @@ BarWidget {
           model: service.backends.length
 
           Rectangle {
+            id: row
             required property int index
+            readonly property bool pending: service.busy && service.pendingBackend === item.id
             readonly property var item: service.backends[index] || ({})
             readonly property bool selected: item.id === service.backend
             readonly property bool disabled: (item.reason || "") !== ""
@@ -202,7 +234,7 @@ BarWidget {
             width: parent.width
             implicitHeight: backendLayout.implicitHeight + Style.space(10)
             radius: Style.space(6)
-            color: backendArea.containsMouse && !disabled ? root.hoverFill : "transparent"
+            color: selected ? root.selectedFill : (backendArea.containsMouse && !disabled ? root.hoverFill : "transparent")
             opacity: disabled ? 0.55 : 1
 
             RowLayout {
@@ -216,7 +248,7 @@ BarWidget {
 
               Text {
                 textFormat: Text.PlainText
-                text: selected ? Model.glyphs.check : ""
+                text: row.pending ? strings.t("popup.pending") : (row.selected ? Model.glyphs.check : "")
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
@@ -228,22 +260,59 @@ BarWidget {
                 Layout.fillWidth: true
                 spacing: Style.space(2)
 
-                Text {
-                  textFormat: Text.PlainText
+                RowLayout {
                   Layout.fillWidth: true
-                  text: item.label || item.id || ""
-                  color: Commons.Color.popups.text
-                  font.family: Style.font.family
-                  font.pixelSize: Style.font.body
-                  elide: Text.ElideRight
+                  spacing: Style.space(6)
+
+                  Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: row.item.label || row.item.id || ""
+                    color: Commons.Color.popups.text
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.bold: row.selected
+                    elide: Text.ElideRight
+                  }
+
+                  Rectangle {
+                    visible: badge.text !== ""
+                    implicitWidth: badge.implicitWidth + Style.space(12)
+                    implicitHeight: badge.implicitHeight + Style.space(4)
+                    radius: height / 2
+                    color: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.14)
+
+                    Text {
+                      id: badge
+                      textFormat: Text.PlainText
+                      anchors.centerIn: parent
+                      text: Model.deviceBadge(row.item.device)
+                      color: Commons.Color.popups.text
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.caption
+                      font.bold: true
+                    }
+                  }
                 }
 
                 Text {
                   textFormat: Text.PlainText
                   visible: text !== ""
                   Layout.fillWidth: true
-                  text: item.reason || item.description || ""
-                  color: disabled ? root.urgent : root.dim
+                  text: row.item.description || ""
+                  color: root.dim
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  wrapMode: Text.Wrap
+                }
+
+                Text {
+                  textFormat: Text.PlainText
+                  visible: row.disabled
+                  Layout.fillWidth: true
+                  text: row.item.reason || ""
+                  color: root.urgent
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                   wrapMode: Text.Wrap
@@ -255,9 +324,9 @@ BarWidget {
               id: backendArea
               anchors.fill: parent
               hoverEnabled: true
-              enabled: !disabled && !service.busy
-              cursorShape: disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
-              onClicked: service.setBackend(item.id)
+              enabled: !row.disabled && !row.selected && !service.busy
+              cursorShape: Qt.PointingHandCursor
+              onClicked: service.setBackend(row.item.id)
             }
           }
         }

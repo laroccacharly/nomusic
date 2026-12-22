@@ -85,7 +85,8 @@ export const deepFilter = Effect.gen(function* () {
   return {
     id: "deepfilternet3",
     label: "DeepFilterNet3",
-    description: "CPU speech enhancement for stereo playback. Music suppression varies with the mix.",
+    device: "cpu",
+    description: "CPU speech enhancement for stereo playback. Low latency; music suppression varies with the mix.",
     probe,
     start,
   } satisfies Backend

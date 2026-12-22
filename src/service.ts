@@ -15,7 +15,8 @@ export type ChangeError = BackendUnavailableError | RecordingActiveError | Nomus
 const probe = (backends: Backends["Service"]) =>
   Effect.forEach(
     backends,
-    ({ id, label, description, probe }) => probe.pipe(Effect.map((reason) => ({ id, label, description, reason }))),
+    ({ id, label, device, description, probe }) =>
+      probe.pipe(Effect.map((reason) => ({ id, label, device, description, reason }))),
     { concurrency: "unbounded" },
   )
 

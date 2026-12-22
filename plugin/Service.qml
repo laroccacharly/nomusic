@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons as Commons
 import "Model.js" as Model
 
 // Follows nomusic through ~/.nomusic/run/state.json (no idle polling) and invokes the CLI for changes.
@@ -24,11 +25,13 @@ Item {
   readonly property bool active: playback.on
   readonly property string backend: playback.backend
   readonly property string label: playback.label
+  readonly property string device: playback.device
   readonly property string targetSink: playback.targetSink
   readonly property var backends: playback.backends
   readonly property string error: lastError !== "" ? lastError : playback.error
 
   property string lastError: ""
+  property string pendingBackend: ""
   readonly property bool busy: actionProcess.running
 
   function setting(name, fallback) {
@@ -41,7 +44,8 @@ Item {
   }
 
   function run(action, backendId) {
-    if (actionProcess.running) return
+    if (busy) return
+    pendingBackend = action === "backend" ? backendId : ""
     lastError = ""
     actionProcess.command = Model.command(nomusicCommand, action, backendId)
     actionProcess.running = true
@@ -63,6 +67,11 @@ Item {
     if (id !== "" && id !== backend) run("backend", id)
   }
 
+  Commons.Translations {
+    id: strings
+    directory: Qt.resolvedUrl("i18n")
+  }
+
   FileView {
     id: stateFile
     path: root.runtimeDir + "/state.json"
@@ -82,9 +91,10 @@ Item {
     stdout: StdioCollector { id: actionStdout; waitForEnd: true }
     stderr: StdioCollector { id: actionStderr; waitForEnd: true }
     onExited: function(exitCode) {
+      root.pendingBackend = ""
       var out = String(actionStdout.text || "").trim()
       if (exitCode !== 0) {
-        var err = String(actionStderr.text || out || "nomusic failed").trim()
+        var err = String(actionStderr.text || out || strings.t("error.failed")).trim()
         root.lastError = err.replace(/^nomusic: /, "").split("\n").slice(-3).join(" ").slice(0, 240)
       } else {
         root.lastError = ""
